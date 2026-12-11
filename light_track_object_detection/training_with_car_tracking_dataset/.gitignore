@@ -1,0 +1,6 @@
+data/
+raw_data/
+checkpoints/
+outputs/
+__pycache__/
+*.py[cod]

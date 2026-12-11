@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import sys
 from dataclasses import dataclass
+from pathlib import Path
 
 import cv2
 import numpy as np
@@ -30,6 +32,7 @@ class MobileNetV3SmallTracker:
         self,
         device: torch.device,
         min_confidence: float = 0.50,
+        embedding_checkpoint: Path | None = None,
         input_size: int = 160,
         batch_size: int = 12,
     ) -> None:
@@ -38,9 +41,25 @@ class MobileNetV3SmallTracker:
         self.input_size = input_size
         self.batch_size = batch_size
 
-        network = mobilenet_v3_small(weights=MobileNet_V3_Small_Weights.DEFAULT)
-        self.features = network.features.to(device).eval()
-        self.pool = torch.nn.AdaptiveAvgPool2d(1)
+        self.embedding_model: torch.nn.Module | None = None
+        if embedding_checkpoint is not None:
+            training_dir = Path(__file__).resolve().parents[1] / "training_with_car_tracking_dataset"
+            sys.path.insert(0, str(training_dir))
+            from embedding_model import MobileNetV3SmallEmbedding
+
+            checkpoint = torch.load(embedding_checkpoint, map_location=device, weights_only=True)
+            input_size = int(checkpoint.get("image_size", input_size))
+            model = MobileNetV3SmallEmbedding(
+                embedding_dim=int(checkpoint["embedding_dim"]), pretrained=False
+            )
+            model.load_state_dict(checkpoint["model_state_dict"])
+            self.embedding_model = model.to(device).eval()
+            self.features = None
+            self.pool = None
+        else:
+            network = mobilenet_v3_small(weights=MobileNet_V3_Small_Weights.DEFAULT)
+            self.features = network.features.to(device).eval()
+            self.pool = torch.nn.AdaptiveAvgPool2d(1)
         self.mean = torch.tensor((0.485, 0.456, 0.406), device=device).view(1, 3, 1, 1)
         self.std = torch.tensor((0.229, 0.224, 0.225), device=device).view(1, 3, 1, 1)
         self.bbox: tuple[float, float, float, float] | None = None
@@ -76,9 +95,13 @@ class MobileNetV3SmallTracker:
             tensor = torch.from_numpy(batch).to(self.device).permute(0, 3, 1, 2).float().div_(255.0)
             tensor = (tensor - self.mean) / self.std
             with torch.inference_mode():
-                maps = self.features(tensor)
-                pooled = self.pool(maps).flatten(1)
-                vectors.append(F.normalize(pooled, dim=1))
+                if self.embedding_model is not None:
+                    vectors.append(self.embedding_model(tensor))
+                else:
+                    assert self.features is not None and self.pool is not None
+                    maps = self.features(tensor)
+                    pooled = self.pool(maps).flatten(1)
+                    vectors.append(F.normalize(pooled, dim=1))
         return torch.cat(vectors, dim=0)
 
     def initialize(self, frame: np.ndarray, bbox: tuple[int, int, int, int]) -> None:

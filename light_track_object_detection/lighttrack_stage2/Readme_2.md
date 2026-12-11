@@ -83,3 +83,13 @@ python light_track_object_detection/lighttrack_stage2/run_video.py --video video
 ## နောက်တစ်ဆင့်
 
 ယခုအဆင့်မှာ inference prototype ကိုသာ စမ်းသပ်ပါ။ နောက်ပိုင်း dataset/training အတွက် သီးခြား folder ဆောက်ပြီး video အလိုက် train/validation/test ခွဲပါ။ Target နဲ့ distractor များကို annotate လုပ်ပြီး occlusion မတူညီသည့် data စုဆောင်းပါ။ MobileNet feature ကို fine-tune လုပ်ပြီး threshold ကို validation set ပေါ်မှာရွေးပါ; test set ကို tuning အတွက် မသုံးပါနှင့်။ Stage 1 နှင့် နှိုင်းယှဉ်ရာတွင် video, initial ROI နဲ့ ground truth တူညီအောင်ထားပါ။
+
+## Training checkpoint ကိုသုံးခြင်း
+
+Training folder က MobileNetV3-Small embedding checkpoint ထုတ်ပြီးနောက် `--embedding-checkpoint` ဖြင့်ပေးပါ။ Checkpoint မပေးထားလျှင် ImageNet-pretrained baseline ကိုသုံးမည်။ Checkpoint သုံးထားသော်လည်း CSRT က motion tracking ကိုဆက်လုပ်ပြီး MobileNet က appearance ကိုစစ်သည်။ Confidence threshold ကို validation video များဖြင့် ပြန်ညှိပါ။
+
+```bash
+python light_track_object_detection/lighttrack_stage2/run_video.py \
+  --video videos/test4.mp4 \
+  --embedding-checkpoint light_track_object_detection/training_with_car_tracking_dataset/checkpoints/mobilenetv3_small_car_embedding.pt
+```

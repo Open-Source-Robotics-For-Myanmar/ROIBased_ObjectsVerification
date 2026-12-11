@@ -33,6 +33,8 @@ def build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument("--video", type=Path, required=True, help="input video file")
     parser.add_argument("--bbox", type=parse_bbox, help="initial x,y,width,height; omit to draw an ROI")
+    parser.add_argument("--embedding-checkpoint", type=Path,
+                        help="optional trained checkpoint from training_with_car_tracking_dataset")
     parser.add_argument("--device", choices=("cpu", "cuda"), default="cpu")
     parser.add_argument("--threads", type=int, default=2, help="CPU inference threads")
     parser.add_argument("--min-confidence", type=float, default=0.50,
@@ -79,10 +81,14 @@ def main() -> int:
 
     torch.set_num_threads(args.threads)
     device = torch.device(args.device)
-    print("Loading CSRT motion tracker and ImageNet-pretrained MobileNetV3-Small verifier...")
+    if args.embedding_checkpoint is not None and not args.embedding_checkpoint.is_file():
+        raise SystemExit(f"Embedding checkpoint not found: {args.embedding_checkpoint}")
+    model_description = "trained MobileNetV3-Small verifier" if args.embedding_checkpoint else "ImageNet-pretrained MobileNetV3-Small verifier"
+    print(f"Loading CSRT motion tracker and {model_description}...")
     tracker = MobileNetV3SmallTracker(
         device=device,
         min_confidence=args.min_confidence,
+        embedding_checkpoint=args.embedding_checkpoint,
     )
 
     capture = cv2.VideoCapture(str(args.video))
