@@ -128,6 +128,16 @@ def main() -> int:
     else:
         writer = None
 
+    window_name = "LightTrack — q quit | r reselect"
+    if not args.no_display:
+        preview_scale = min(1.0, 960 / first_bgr.shape[1], 680 / first_bgr.shape[0])
+        preview_size = (
+            max(1, round(first_bgr.shape[1] * preview_scale)),
+            max(1, round(first_bgr.shape[0] * preview_scale)),
+        )
+        cv2.namedWindow(window_name, cv2.WINDOW_NORMAL)
+        cv2.resizeWindow(window_name, *preview_size)
+
     elapsed = 0.0
     processed = 0
     frame_index = 0
@@ -161,7 +171,8 @@ def main() -> int:
             if writer:
                 writer.write(annotated)
             if not args.no_display:
-                cv2.imshow("LightTrack — q quit | r reselect", annotated)
+                preview = cv2.resize(annotated, preview_size) if preview_scale < 1.0 else annotated
+                cv2.imshow(window_name, preview)
                 key = cv2.waitKey(1) & 0xFF
                 if key == ord("q"):
                     break
