@@ -1,7 +1,7 @@
 {
     "python-envs.pythonProjects": [
         {
-            "path": "light_track_object_detection/lighttrack",
+            "path": "light_track_object_detection/lighttrack_stage1",
             "envManager": "ms-python.python:venv",
             "packageManager": "ms-python.python:pip"
         }
